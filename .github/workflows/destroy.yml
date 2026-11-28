@@ -1,0 +1,51 @@
+name: Terraform Destroy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        required: true
+        default: prod
+        type: choice
+        options:
+          - prod
+      confirm_destroy:
+        description: Type DESTROY to continue
+        required: true
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  destroy:
+    if: ${{ github.event.inputs.confirm_destroy == 'DESTROY' }}
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.1"
+          terraform_wrapper: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars[format('AWS_ROLE_ARN_{0}', github.event.inputs.environment)] }}
+          aws-region: eu-north-1
+
+      - name: Terraform Init
+        run: terraform init -input=false -backend-config=backend/${{ github.event.inputs.environment }}.hcl
+
+      - name: Select workspace
+        run: terraform workspace select ${{ github.event.inputs.environment }}
+
+      - name: Terraform Destroy
+        run: terraform destroy -auto-approve -input=false -lock-timeout=5m -var-file=env/${{ github.event.inputs.environment }}/${{ github.event.inputs.environment }}.tfvars
