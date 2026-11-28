@@ -44,8 +44,5 @@ jobs:
       - name: Terraform Init
         run: terraform init -input=false -backend-config=backend/${{ github.event.inputs.environment }}.hcl
 
-      - name: Select workspace
-        run: terraform workspace select ${{ github.event.inputs.environment }}
-
       - name: Terraform Destroy
         run: terraform destroy -auto-approve -input=false -lock-timeout=5m -var-file=env/${{ github.event.inputs.environment }}/${{ github.event.inputs.environment }}.tfvars
